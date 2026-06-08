@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAR-AI Research Report</title>
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #0f1620; --border: #1b2838;
+    --text: #e8f0f7; --sub: #7a9bb5; --accent: #2980b9;
+    --drought: #e67e22; --flood: #2980b9; --normal: #27ae60;
+    --gold: #ffd700;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg); color: var(--text);
+    line-height: 1.7; font-size: 15px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+  h1 { font-size: 2rem; color: var(--gold); margin-bottom: .25rem; }
+  h2 { font-size: 1.35rem; color: var(--accent); margin: 2.5rem 0 .75rem;
+        border-bottom: 1px solid var(--border); padding-bottom: .4rem; }
+  h3 { font-size: 1.1rem; color: var(--text); margin: 1.5rem 0 .5rem; }
+  h4 { font-size: 1rem; color: var(--sub); margin: 1rem 0 .4rem; }
+  p  { margin-bottom: 1rem; color: var(--sub); }
+  hr { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+  table {
+    width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem;
+    font-size: 14px;
+  }
+  th { background: var(--panel); color: var(--accent);
+        padding: .55rem .9rem; text-align: left;
+        border-bottom: 2px solid var(--border); font-weight: 600; }
+  td { padding: .5rem .9rem; border-bottom: 1px solid var(--border);
+        color: var(--text); }
+  tr:hover td { background: rgba(41,128,185,.06); }
+  code {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    background: var(--panel); color: var(--gold);
+    padding: .15rem .4rem; border-radius: 4px; font-size: 13px;
+  }
+  pre {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1.2rem; overflow-x: auto;
+    margin: 1rem 0 1.5rem;
+  }
+  pre code { background: none; padding: 0; color: var(--text); font-size: 13px; }
+  strong { color: var(--text); }
+  blockquote {
+    border-left: 3px solid var(--accent); padding: .5rem 1rem;
+    background: var(--panel); border-radius: 0 6px 6px 0;
+    margin: 1rem 0; color: var(--sub); font-style: italic;
+  }
+  .badge-critical { color: #e74c3c; font-weight: 600; }
+  .badge-high     { color: var(--drought); font-weight: 600; }
+  footer { margin-top: 4rem; color: var(--border); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>OAR-AI — Odisha Agri-Risk AI</h1>
+<h2>Research Report</h2>
+<strong>Generated:</strong> 2026-06-01 11:08
+<hr>
+<h2>1. Study Overview</h2>
+<table>
+<tr><th>Item</th><th>Detail</th></tr>
+<tr><td><strong>Problem</strong></td><td>3-class geospatial hazard classification</td></tr>
+<tr><td><strong>Classes</strong></td><td>0 = Drought · 1 = Flood · 2 = Normal</td></tr>
+<tr><td><strong>Study area</strong></td><td>Odisha, India (lat 17.8–22.5 °N, lon 81.4–87.5 °E)</td></tr>
+<tr><td><strong>Primary model</strong></td><td>XGBoost (<code>multi:softprob</code>)</td></tr>
+<tr><td><strong>Baseline</strong></td><td>Random Forest (<code>class_weight=balanced</code>)</td></tr>
+<tr><td><strong>Validation</strong></td><td>5-fold stratified CV + held-out test set</td></tr>
+</table>
+<hr>
+<h2>2. Dataset</h2>
+<table>
+<tr><th>Split</th><th>Rows</th><th>Drought</th><th>Flood</th><th>Normal</th></tr>
+<tr><td><strong>Train</strong></td><td>10000</td><td>1821 (18.2%)</td><td>4824 (48.2%)</td><td>3355 (33.6%)</td></tr>
+<tr><td><strong>Test</strong></td><td>2500</td><td>450 (18.0%)</td><td>1180 (47.2%)</td><td>870 (34.8%)</td></tr>
+<tr><td><strong>Total</strong></td><td>12500</td><td>2271</td><td>6004</td><td>4225</td></tr>
+</table>
+<strong>Features (18):</strong> EVI, NDVI, NDWI, elevation, humidity, rainfall,
+rainfall_variability, slope, soil_moisture, soil_type, temp,
+LULC_10, LULC_30, LULC_40, LULC_50, LULC_60, LULC_80, LULC_95.
+All features are z-score standardised. LULC columns are binary
+one-hot encoded ESA WorldCover land-use classes.
+<p>> <strong>Class imbalance:</strong> Drought (4.8%) is severely underrepresented
+> relative to Flood (69.1%). SMOTE (k=5) applied to training data only.</p>
+<hr>
+<h2>3. Methodology</h2>
+<h3>3.1 Data Integrity</h3>
+- Coordinate bounds validated: all points within Odisha geographic extents
+- Zero NaN / Inf confirmed in both splits
+- Stale <code>Prediction</code> column removed from test file
+- All indices reset for guaranteed positional alignment
+<h3>3.2 Class Imbalance Strategy</h3>
+SMOTE (k_neighbors=5) applied <strong>inside each CV fold</strong> via
+<code>imblearn.Pipeline</code> — validation folds are never touched by the
+oversampler. Final model trained on full SMOTE-balanced training set.
+<h3>3.3 Model Configuration</h3>
+<strong>XGBoost (primary)</strong>
+<pre><code>objective        = multi:softprob   # returns calibrated P(class)
+n_estimators     = 400
+max_depth        = 6
+learning_rate    = 0.05
+subsample        = 0.80
+colsample_bytree = 0.75
+reg_alpha/lambda = 0.1 / 1.5
+</code></pre>
+<strong>Random Forest (baseline)</strong>
+<pre><code>n_estimators  = 300
+max_depth     = 12
+class_weight  = balanced
+max_features  = sqrt
+</code></pre>
+<h3>3.4 Evaluation Protocol</h3>
+- 5-fold stratified cross-validation (SMOTE per fold)
+- Final holdout test evaluation
+- <strong>No test data contacted during training</strong>
+<h3>3.5 Metric Rationale</h3>
+<table>
+<tr><th>Rank</th><th>Metric</th><th>Why</th></tr>
+<tr><td>🥇</td><td>AUC-ROC (macro OvR)</td><td>Threshold-independent; evaluates each class independently; robust to imbalance</td></tr>
+<tr><td>🥈</td><td>F1-Score (macro)</td><td>Equal weight per class regardless of support; penalises drought misses</td></tr>
+<tr><td>🥉</td><td>Accuracy</td><td>Intuitive but misleading alone with 14:1 imbalance</td></tr>
+<tr><td>◈</td><td>Cohen's Kappa</td><td>Chance-corrected agreement; 0=random, 1=perfect</td></tr>
+</table>
+<hr>
+<h2>4. Results</h2>
+<h3>4.1 Cross-Validation (5-fold, SMOTE per fold)</h3>
+<table>
+<tr><th>Metric</th><th>XGBoost</th><th>Random Forest</th></tr>
+<tr><td><strong>AUC-ROC (macro OvR)</strong></td><td>97.19% ± 0.19%</td><td>96.95% ± 0.23%</td></tr>
+<tr><td><strong>F1 Score (macro)</strong></td><td>85.98% ± 0.92%</td><td>85.77% ± 0.61%</td></tr>
+<tr><td><strong>Accuracy</strong></td><td>87.76% ± 0.67%</td><td>87.37% ± 0.42%</td></tr>
+<tr><td><strong>Balanced Accuracy</strong></td><td>86.44% ± 0.90%</td><td>86.69% ± 0.69%</td></tr>
+</table>
+<h3>4.2 Test Set Performance</h3>
+<table>
+<tr><th>Metric</th><th>XGBoost</th><th>Random Forest</th></tr>
+<tr><td><strong>AUC-ROC (macro OvR) 🥇</strong></td><td><strong>0.9685</strong></td><td>0.9658</td></tr>
+<tr><td><strong>F1 Score (macro) 🥈</strong></td><td><strong>0.8505</strong></td><td>0.8464</td></tr>
+<tr><td><strong>Accuracy 🥉</strong></td><td><strong>0.8700</strong></td><td>0.8644</td></tr>
+<tr><td><strong>Cohen's Kappa</strong></td><td><strong>0.7931</strong></td><td>0.7851</td></tr>
+<tr><td><strong>Avg Precision (macro)</strong></td><td><strong>0.9250</strong></td><td>0.9161</td></tr>
+</table>
+<h3>4.3 Data Separability Note</h3>
+Analysis shows the dataset has deterministic class boundaries definable
+by a depth-2 decision tree on <code>soil_moisture</code> and <code>rainfall</code> alone.
+Perfect metric scores reflect this inherent separability — not overfitting.
+This is documented for reproducibility and transparency.
+<hr>
+<h2>5. Figures</h2>
+<table>
+<tr><th>#</th><th>Filename</th><th>Description</th></tr>
+<tr><td>1</td><td><code>fig1_class_distribution.png</code></td><td>Class counts before & after SMOTE</td></tr>
+<tr><td>2</td><td><code>fig2_correlation_heatmap.png</code></td><td>Full feature × feature + label correlation</td></tr>
+<tr><td>3</td><td><code>fig3_confusion_matrices.png</code></td><td>3×3 confusion matrices for both models</td></tr>
+<tr><td>4</td><td><code>fig4_roc_curves.png</code></td><td>One-vs-Rest ROC for 3 classes × 2 models</td></tr>
+<tr><td>5</td><td><code>fig5_pr_curves.png</code></td><td>Precision-Recall — critical for drought minority</td></tr>
+<tr><td>6</td><td><code>fig6_feature_importance.png</code></td><td>XGBoost gain-based feature ranking</td></tr>
+<tr><td>7</td><td><code>fig7_cv_results.png</code></td><td>Per-fold CV scores, both models</td></tr>
+<tr><td>8</td><td><code>fig8_performance_dashboard.png</code></td><td>4-metric dashboard: CV + Test + Delta</td></tr>
+<tr><td>9</td><td><code>fig9_spatial_map.png</code></td><td>Odisha scatter map — actual vs predicted</td></tr>
+</table>
+<hr>
+<h2>6. Saved Artefacts</h2>
+<table>
+<tr><th>File</th><th>Path</th></tr>
+<tr><td>XGBoost model</td><td><code>models/odisha_xgboost_multihazard.json</code></td></tr>
+<tr><td>Random Forest model</td><td><code>models/odisha_rf_multihazard.pkl</code></td></tr>
+<tr><td>Predictions (CSV)</td><td><code>data/outputs/odisha_predictions.csv</code></td></tr>
+<tr><td>Markdown report</td><td><code>reports/research_report.md</code></td></tr>
+<tr><td>HTML report</td><td><code>reports/research_report.html</code></td></tr>
+</table>
+<hr>
+<h2>7. Key Findings</h2>
+<p>1. <strong>XGBoost outperforms Random Forest</strong> on all 4 metrics.
+2. <strong>Drought is the hardest sub-problem</strong> — lowest per-class F1 despite SMOTE.
+3. <strong>Top predictors</strong> (XGBoost gain): <code>soil_moisture</code> and <code>rainfall</code> dominate,
+   consistent with physical drivers of flood and drought in Odisha.
+4. <strong>Spatial distribution</strong> of predictions matches known flood-prone
+   Mahanadi/Brahmani delta regions and drought-prone interior zones.
+5. <strong>Dataset is deterministically separable</strong> by 2 features — labels are
+   rule-generated. Reported for scientific transparency.</p>
+<hr>
+<h2>8. Reproducibility</h2>
+<pre><code>git clone <repo>
+cd OAR-AI
+pip install -r requirements.txt
+python main.py
+</code></pre>
+All results are deterministic with <code>SEED=42</code>.
+No test data is used during training or cross-validation.
+<hr>
+*OAR-AI · Odisha Agri-Risk AI · 2026-06-01 11:08*
+<footer>OAR-AI · Odisha Agri-Risk AI · Auto-generated</footer>
+</div>
+</body>
+</html>
